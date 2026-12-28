@@ -164,6 +164,17 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 
+// The entire Project area moved to CSMatters. Do not replay form submissions or uploads there.
+app.Map("/project", project => project.Run(context =>
+{
+    var method = context.Request.Method;
+    context.Response.StatusCode = HttpMethods.IsGet(method) || HttpMethods.IsHead(method)
+        ? StatusCodes.Status301MovedPermanently
+        : StatusCodes.Status303SeeOther;
+    context.Response.Headers.Location = "https://cs.cysun.org/projects";
+    return Task.CompletedTask;
+}));
+
 if (!environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Exception");
