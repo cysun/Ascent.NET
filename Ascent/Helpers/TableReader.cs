@@ -1,5 +1,4 @@
 using HtmlAgilityPack;
-using NPOI.SS.UserModel;
 
 namespace Ascent.Helpers;
 
@@ -18,75 +17,66 @@ public interface ITableReader
     bool HasColumns(string[] colNames);
 }
 
-public class ExcelReader : ITableReader, IDisposable
+public sealed class CsvReader : ITableReader
 {
-    private readonly IWorkbook _workbook;
-    private readonly ISheet _sheet;
-    private readonly IFormulaEvaluator _formulaEvaluator;
-    private readonly DataFormatter _dataFormatter;
+    private readonly List<string[]> _rows = [];
+    private readonly Dictionary<string, int> _colIndexes = new();
+    private int _currentRowIndex;
 
-    private int _currentRowIndex = -1;
-    private string[] _currentRow;
-    private int _currentEmptyCellCount;
+    public int RowCount => _rows.Count;
+    public int ColCount => _rows[0].Length;
 
-    private readonly Dictionary<string, int> _colIndexes = new Dictionary<string, int>();
-
-    public int RowCount => _sheet.PhysicalNumberOfRows;
-    public int ColCount => _sheet.GetRow(0).PhysicalNumberOfCells;
-
-    public ExcelReader(Stream input)
+    public CsvReader(Stream input)
     {
-        _workbook = WorkbookFactory.Create(input);
-        _sheet = _workbook.GetSheetAt(0);
-        _currentRow = new string[ColCount];
+        using var csv = CsvHelper.CsvReader.Create(input, new()
+        {
+            Separator = ',',
+            TrimWhitespace = true,
+            MalformedData = CsvHelper.CsvMalformedDataHandling.Throw,
+            FieldCountMismatch = CsvHelper.CsvFieldCountHandling.Throw
+        });
 
-        // NPOI's DataFormatter doesn't seem to support POI's setUseCachedValuesForFormulaCells() yet. See
-        // https://stackoverflow.com/questions/7608511/java-poi-how-to-read-excel-cell-value-and-not-the-formula-computing-it
-        _formulaEvaluator = _workbook.GetCreationHelper().CreateFormulaEvaluator();
-        _dataFormatter = new DataFormatter();
+        var header = csv.Headers.Select(name => name.Trim()).ToArray();
+        if (header.Length == 0 || header.All(string.IsNullOrEmpty))
+            throw new InvalidDataException("The CSV file needs a header row.");
 
-        Next(); // First row should be a header row
-        for (int i = 0; i < ColCount; ++i)
-            if (_currentRow[i] != "")
-                _colIndexes.Add(_currentRow[i], i);
+        for (int i = 0; i < header.Length; ++i)
+            if (header[i] != "" && !_colIndexes.TryAdd(header[i], i))
+                throw new InvalidDataException($"Duplicate CSV column '{header[i]}'.");
+
+        // Check the entire file before importers start saving individual records.
+        _rows.Add(header);
+        while (csv.Read())
+        {
+            var row = new string[ColCount];
+            for (int i = 0; i < ColCount; ++i)
+                row[i] = csv.GetString(i).Trim();
+
+            if (!row.All(string.IsNullOrEmpty))
+                _rows.Add(row);
+        }
     }
 
     public bool HasNext() => _currentRowIndex + 1 < RowCount;
 
     public bool Next()
     {
-        if (++_currentRowIndex >= RowCount) return false;
-
-        _currentEmptyCellCount = 0;
-        for (int i = 0; i < ColCount; ++i)
-        {
-            // FormatCellValue() always returns a string (i.e. never returns null)
-            _currentRow[i] = _dataFormatter.FormatCellValue(_sheet.GetRow(_currentRowIndex).GetCell(i), _formulaEvaluator).Trim();
-            if (_currentRow[i] == "")
-                ++_currentEmptyCellCount;
-        }
-
+        if (!HasNext()) return false;
+        ++_currentRowIndex;
         return true;
     }
 
-    public string Get(int colIndex) => _currentRow[colIndex];
+    public string Get(int colIndex) => _rows[_currentRowIndex][colIndex];
 
-    public string Get(string colName) => _currentRow[_colIndexes[colName]];
+    public string Get(string colName) => Get(_colIndexes[colName]);
 
-    public string[] GetAll() => _currentRow;
+    public string[] GetAll() => _rows[_currentRowIndex];
 
-    public int EmptyCellCount() => _currentEmptyCellCount;
+    public int EmptyCellCount() => GetAll().Count(string.IsNullOrEmpty);
 
     public bool HasColumn(string colName) => _colIndexes.ContainsKey(colName);
 
-    public bool HasColumns(string[] colNames)
-    {
-        foreach (var colName in colNames)
-            if (!HasColumn(colName)) return false;
-        return true;
-    }
-
-    void IDisposable.Dispose() => _workbook.Dispose();
+    public bool HasColumns(string[] colNames) => colNames.All(HasColumn);
 }
 
 public class HtmlTableReader : ITableReader

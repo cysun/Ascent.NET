@@ -29,34 +29,36 @@ namespace Ascent.Areas.Import.Controllers
         [HttpPost]
         public IActionResult Import(int groupId, IFormFile uploadedFile)
         {
-            var excelReader = new ExcelReader(uploadedFile.OpenReadStream());
-            while (excelReader.Next())
+            if (!CsvFile.TryRead(uploadedFile, ModelState, out var csvReader, "CIN", "FirstName", "LastName"))
+                return Import();
+
+            while (csvReader.Next())
             {
-                var person = GetOrCreatePerson(excelReader);
+                var person = GetOrCreatePerson(csvReader);
                 _groupService.AddMemberToGroup(groupId, person.Id);
             }
             return RedirectToAction("View", "Group", new { Area = "", id = groupId });
         }
 
-        private Person GetOrCreatePerson(ExcelReader excelReader)
+        private Person GetOrCreatePerson(ITableReader csvReader)
         {
-            var cin = excelReader.Get("CIN");
+            var cin = csvReader.Get("CIN");
             var person = _personService.GetPersonByCampusId(cin);
             if (person == null)
             {
                 person = new Person
                 {
                     CampusId = cin,
-                    FirstName = excelReader.Get("FirstName"),
-                    LastName = excelReader.Get("LastName")
+                    FirstName = csvReader.Get("FirstName"),
+                    LastName = csvReader.Get("LastName")
                 };
                 _personService.AddPerson(person);
             }
 
-            if (excelReader.HasColumn("Email"))
+            if (csvReader.HasColumn("Email"))
             {
                 // There could be multiple emails 
-                var emails = excelReader.Get("Email").Split(new string[] { ",", " " }, StringSplitOptions.RemoveEmptyEntries);
+                var emails = csvReader.Get("Email").Split(new string[] { ",", " " }, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var email in emails)
                     person.UpdateEmail(email);
                 _personService.SaveChanges();

@@ -95,9 +95,11 @@ namespace Ascent.Areas.Mft.Controllers
         [Authorize(Policy = Constants.Policy.CanWrite)]
         public IActionResult Add(int year, IFormFile uploadedFile)
         {
-            var excelReader = new ExcelReader(uploadedFile.OpenReadStream());
-            while (excelReader.Next())
-                CreateOrUpdateScore(year, excelReader);
+            if (!CsvFile.TryRead(uploadedFile, ModelState, out var csvReader, "STUDENT ID", "STUDENT NAME", "TOTAL SCORE"))
+                return Add();
+
+            while (csvReader.Next())
+                CreateOrUpdateScore(year, csvReader);
             _mftService.SaveChanges();
 
             CreateOrUpdateScoreStat(year);
@@ -105,20 +107,20 @@ namespace Ascent.Areas.Mft.Controllers
             return RedirectToAction("Index", new { year });
         }
 
-        private MftScore CreateOrUpdateScore(int year, ExcelReader excelReader)
+        private MftScore CreateOrUpdateScore(int year, ITableReader csvReader)
         {
-            var studentId = excelReader.Get("STUDENT ID");
+            var studentId = csvReader.Get("STUDENT ID");
             var score = _mftService.GetScore(year, studentId);
             if (score == null)
             {
-                var (firstName, lastName) = Utils.SplitName(excelReader.Get("STUDENT NAME"));
+                var (firstName, lastName) = Utils.SplitName(csvReader.Get("STUDENT NAME"));
                 score = new MftScore
                 {
                     Year = year,
                     StudentId = studentId,
                     FirstName = firstName,
                     LastName = lastName,
-                    Score = int.Parse(excelReader.Get("TOTAL SCORE"))
+                    Score = int.Parse(csvReader.Get("TOTAL SCORE"))
                 };
                 _mftService.AddScore(score);
                 _logger.LogInformation("New score [{cin}, {firstName} {lastName} {score}] added.",

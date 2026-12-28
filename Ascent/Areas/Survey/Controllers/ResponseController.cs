@@ -5,7 +5,6 @@ using Ascent.Security;
 using Ascent.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using NPOI.XSSF.UserModel;
 
 namespace Ascent.Areas.Survey.Controllers
 {
@@ -135,49 +134,35 @@ namespace Ascent.Areas.Survey.Controllers
             return View(survey);
         }
 
-        public IActionResult Excel(int surveyId)
+        public IActionResult Csv(int surveyId)
         {
             var survey = _surveyService.GetSurvey(surveyId);
             if (survey == null) return NotFound();
 
-            var questions = _surveyService.GetQuestions(surveyId);
+            var questions = _surveyService.GetQuestions(surveyId)
+                .Where(q => q.Type != QuestionType.Section).ToList();
             var responses = _surveyService.GetResponses(surveyId);
 
-            var workbook = new XSSFWorkbook();
-            var sheet = workbook.CreateSheet("Responses");
-
-            var row = sheet.CreateRow(0);
-            row.CreateCell(0).SetCellValue("Timestamp");
-            var questionIndex = 1;
-            foreach (var question in questions)
-                if (question.Type != QuestionType.Section)
-                    row.CreateCell(questionIndex).SetCellValue("Q" + questionIndex++);
-
-            var responseIndex = 1;
-            foreach (var response in responses)
+            return CsvFile.Download(survey.Name + " Responses.csv", csv =>
             {
-                row = sheet.CreateRow(responseIndex++);
-                row.CreateCell(0).SetCellValue(response.TimeSubmitted?.ToString("g"));
-                var answerIndex = 1;
-                for (int i = 0; i < response.Answers.Count; ++i)
+                csv.WriteRecord(["Timestamp", .. Enumerable.Range(1, questions.Count).Select(i => $"Q{i}")]);
+                foreach (var response in responses)
                 {
-                    var answer = response.Answers[i];
-                    answer.Question = questions[i];
-                    if (answer.Question.Type != QuestionType.Section)
+                    var answers = response.Answers.ToDictionary(a => a.QuestionId);
+                    csv.WriteField(response.TimeSubmitted?.ToString("g"));
+                    foreach (var question in questions)
                     {
-                        var answerText = Utils.StripHtmlTags(answer.GetAnswerAsText());
-                        if (answerText != null && answerText.Length > 32767) // Excel cell limit
-                            answerText = answerText.Substring(0, 32750) + "...[Truncated!]";
-                        row.CreateCell(answerIndex++).SetCellValue(answerText);
+                        if (answers.TryGetValue(question.Id, out var answer))
+                        {
+                            answer.Question = question;
+                            csv.WriteField(Utils.StripHtmlTags(answer.GetAnswerAsText()));
+                        }
+                        else
+                            csv.WriteField("");
                     }
+                    csv.EndRecord();
                 }
-            }
-
-            using var stream = new MemoryStream();
-            workbook.Write(stream);
-
-            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                survey.Name + " Responses.xlsx");
+            });
         }
     }
 }

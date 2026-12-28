@@ -15,16 +15,18 @@
 </nav>
 
 <form method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="All" class="text-danger"></div>
     <div class="row">
         <div class="col-md-4">
             <select name="groupId" class="form-select mb-3" asp-items="@groupItems"></select>
         </div>
-        <div class="col-md-8">
-            <input id="file" name="uploadedFile" class="form-control mb-3" type="file">
+        <div class="col-md-8 mb-3">
+            <input id="file" aria-label="CSV file (UTF-8)" name="uploadedFile" class="form-control" type="file" accept=".csv,text/csv" required>
+            <div class="form-text">Choose a UTF-8 CSV file.</div>
         </div>
         <div class="col">
             <a id="cancel" class="btn btn-secondary me-2" asp-controller="Home" asp-action="Index">Cancel</a>
-            <button id="import" type="button" class="btn btn-primary">Import</button>
+            <button id="import" type="submit" class="btn btn-primary">Import</button>
         </div>
     </div>
 </form>
@@ -32,11 +34,10 @@
 @section Scripts{
     <script>
         $(function () {
-            $("#import").click(function () {
+            $("form").submit(function () {
                 $("#cancel").addClass("disabled");
-                $(this).prop("disabled", true);
-                $(this).html("<span class='spinner-border spinner-border-sm'></span>");
-                $("form").submit();
+                $("#import").prop("disabled", true);
+                $("#import").html("<span class='spinner-border spinner-border-sm'></span>");
             });
         });
     </script>

@@ -27,19 +27,37 @@ namespace Ascent.Areas.Import.Controllers
         }
 
         [HttpGet]
-        public IActionResult Import()
+        public IActionResult Import() => ImportForm(new RubricDataImportInputModel());
+
+        private IActionResult ImportForm(RubricDataImportInputModel input)
         {
             ViewBag.Rubrics = _rubricService.GetRubrics();
-            return View(new RubricDataImportInputModel());
+            return View(input);
         }
 
         [HttpPost]
         public IActionResult Import(RubricDataImportInputModel input, IFormFile uploadedFile)
         {
-            if (!ModelState.IsValid) return View(input);
+            if (!ModelState.IsValid) return ImportForm(input);
 
             var term = new Term(input.TermCode);
             var criteria = _rubricService.GetCriteria(input.RubricId);
+            var columns = new List<string> { "CIN" };
+            columns.AddRange(criteria.Select(c => c.Name));
+            if (input.AssessmentType == RubricAssessmentType.Peer)
+                columns.Add("AssessorId");
+
+            if (!CsvFile.TryRead(uploadedFile, ModelState, out var csvReader, columns.ToArray()))
+                return ImportForm(input);
+
+            // Canvas exports use Student, while existing rubric imports use Name.
+            var nameColumn = csvReader.HasColumn("Name") ? "Name" : "Student";
+            if (!csvReader.HasColumn(nameColumn))
+            {
+                ModelState.AddModelError("", "Include a Name or Student column in the CSV file.");
+                return ImportForm(input);
+            }
+
             var ratingMaps = new Dictionary<string, int>[criteria.Count];
             for (int i = 0; i < criteria.Count; i++)
             {
@@ -50,15 +68,14 @@ namespace Ascent.Areas.Import.Controllers
 
             var idMap = new Dictionary<string, int>(); // map Canvas Id to Person Id
 
-            using var excelReader = new ExcelReader(uploadedFile.OpenReadStream());
-            while (excelReader.Next())
+            while (csvReader.Next())
             {
-                var person = GetOrCreatePerson(excelReader); // Get the Evaluatee
+                var person = GetOrCreatePerson(csvReader, nameColumn); // Get the Evaluatee
 
                 int evaluatorId = input.InstructorId; // Get the Evaluator
                 if (input.AssessmentType == RubricAssessmentType.Peer)
                 {
-                    var assessorId = excelReader.Get("AssessorId");
+                    var assessorId = csvReader.Get("AssessorId");
                     if (!idMap.ContainsKey(assessorId))
                     {
                         var assessor = _personService.GetPersonByCanvasId(int.Parse(assessorId));
@@ -79,8 +96,8 @@ namespace Ascent.Areas.Import.Controllers
                         EvaluateeId = person.Id,
                         RubricId = input.RubricId,
                         CriterionId = criteria[i].Id,
-                        RatingId = ratingMaps[i][excelReader.Get(criteria[i].Name)],
-                        Comments = excelReader.HasColumn("Comments") ? excelReader.Get("Comments") : null
+                        RatingId = ratingMaps[i][csvReader.Get(criteria[i].Name)],
+                        Comments = csvReader.HasColumn("Comments") ? csvReader.Get("Comments") : null
                     });
                 }
             }
@@ -95,13 +112,13 @@ namespace Ascent.Areas.Import.Controllers
             });
         }
 
-        private Person GetOrCreatePerson(ExcelReader excelReader)
+        private Person GetOrCreatePerson(ITableReader csvReader, string nameColumn)
         {
-            var cin = excelReader.Get("CIN");
+            var cin = csvReader.Get("CIN");
             var person = _personService.GetPersonByCampusId(cin);
             if (person == null)
             {
-                var (firstName, lastName) = Utils.SplitName(excelReader.Get("Name"));
+                var (firstName, lastName) = Utils.SplitName(csvReader.Get(nameColumn));
                 person = new Person
                 {
                     CampusId = cin,

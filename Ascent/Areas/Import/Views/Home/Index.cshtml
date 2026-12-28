@@ -32,8 +32,7 @@
             <div class="card-header">Group</div>
             <div class="card-body d-flex flex-column">
                 <p class="card-text">
-                    Import members to a group from an Excel file. The first row of the Excel file must
-                    contain column names:
+                    Import group members from a UTF-8 CSV file with the following column names in the first row.
                 </p>
                 <ul class="flex-grow-1">
                     <li>CIN</li>
@@ -52,20 +51,17 @@
             <div class="card-header">Rubric Data</div>
             <div class="card-body d-flex flex-column">
                 <p class="card-text">
-                    Import rubric assessment data from an Excel file. The first row should be column names:
+                    Import assessments from a UTF-8 CSV file with the following column names in the first row.
                 </p>
                 <ul>
-                    <li>Student</li>
+                    <li>Name or Student</li>
                     <li>CIN</li>
                     <li>
-                        One criterion per column, with the criterion name being the column name, e.g. Participation,
-                        Contribution, and so on in the Teamwork rubric.
+                        One column per criterion. If you downloaded assessments from Canvas, rename
+                        <em>Criterion 1</em>, <em>Criterion 2</em>, and so on to match the rubric's criterion names.
                     </li>
-                    <li>Comments</li>
-                    <li>
-                        AssessorId - this is required for peer and external assessments; for instructor assessment,
-                        the assessor id is the id of the instructor.
-                    </li>
+                    <li>Comments (optional)</li>
+                    <li>AssessorId (required for peer assessments)</li>
                 </ul>
                 <p class="card-text flex-grow-1">
                     Each row after the first should be the assessment data of a student. The content in each criterion
@@ -87,11 +83,11 @@
                     school email addresses.
                 </p>
                 <p class="card-text">
-                    In a Canvas course, go to Grades, and the in the Actions menu, select Export Entire Gradebook.
-                    The exported file is a CSV file. Open it in MS Excel, remove the Points Possible row and the
-                    Test Student row, then save it as a proper Excel file.
+                    In a Canvas course, go to Grades and select Export Entire Gradebook from the Actions menu.
+                    Remove the Points Possible and Test Student rows from the exported CSV file.
+                    Keep the file in UTF-8 CSV format and preserve any leading zeros in student IDs.
                 </p>
-                <p class="card-text">The first row of the Excel file should be the column names:</p>
+                <p class="card-text">The first row must include these column names.</p>
                 <ul class="flex-grow-1">
                     <li>Student</li>
                     <li>ID</li>

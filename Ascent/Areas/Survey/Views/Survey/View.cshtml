@@ -45,8 +45,8 @@
                        class="btn btn-outline-primary btn-sm me-2">
                         <span class="badge text-bg-secondary">@Model.ResponseCount</span>
                     </a>
-                    <a asp-controller="Response" asp-action="Excel" asp-route-surveyId="@Model.Id" title="Export Responses"
-                       class="btn btn-outline-primary btn-sm me-2"><i class="bi bi-file-earmark-spreadsheet-fill"></i></a>
+                    <a asp-controller="Response" asp-action="Csv" asp-route-surveyId="@Model.Id" title="Export responses as CSV"
+                       class="btn btn-outline-primary btn-sm me-2"><i class="bi bi-filetype-csv"></i></a>
                 }
                 @if (Model.IsPublished && !Model.IsClosed)
                 {

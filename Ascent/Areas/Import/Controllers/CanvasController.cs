@@ -36,30 +36,32 @@ namespace Ascent.Areas.Import.Controllers
         [HttpPost]
         public IActionResult ImportStudents(IFormFile uploadedFile)
         {
+            if (!CsvFile.TryRead(uploadedFile, ModelState, out var csvReader, "Student", "ID", "SIS User ID", "SIS Login ID"))
+                return ImportStudents();
+
             int[] results = new int[3];
-            var excelReader = new ExcelReader(uploadedFile.OpenReadStream());
-            while (excelReader.Next())
-                results[(int)CreateOrUpdatePerson(excelReader)]++;
+            while (csvReader.Next())
+                results[(int)CreateOrUpdatePerson(csvReader)]++;
 
             return View("ImportStudentsResult", results);
         }
 
-        private ImportResultType CreateOrUpdatePerson(ExcelReader excelReader)
+        private ImportResultType CreateOrUpdatePerson(ITableReader csvReader)
         {
             var result = ImportResultType.Unchanged;
-            var cin = excelReader.Get("SIS User ID");
+            var cin = csvReader.Get("SIS User ID");
             var person = _personService.GetPersonByCampusId(cin);
             if (person == null)
             {
                 result = ImportResultType.Created;
-                var (firstName, lastName) = Utils.SplitName(excelReader.Get("Student"));
+                var (firstName, lastName) = Utils.SplitName(csvReader.Get("Student"));
                 person = new Person
                 {
                     CampusId = cin,
                     FirstName = firstName,
                     LastName = lastName,
-                    SchoolEmail = excelReader.Get("SIS Login ID"),
-                    CanvasId = int.Parse(excelReader.Get("ID"))
+                    SchoolEmail = csvReader.Get("SIS Login ID"),
+                    CanvasId = int.Parse(csvReader.Get("ID"))
                 };
                 _personService.AddPerson(person);
                 _logger.LogInformation("New person [{cin}, {firstName} {lastName}] created during import.", cin, firstName, lastName);
@@ -68,12 +70,12 @@ namespace Ascent.Areas.Import.Controllers
             {
                 if (person.CanvasId == null)
                 {
-                    person.CanvasId = int.Parse(excelReader.Get("ID"));
+                    person.CanvasId = int.Parse(csvReader.Get("ID"));
                     result = ImportResultType.Updated;
                 }
                 if (string.IsNullOrEmpty(person.SchoolEmail))
                 {
-                    person.SchoolEmail = excelReader.Get("SIS Login ID");
+                    person.SchoolEmail = csvReader.Get("SIS Login ID");
                     result = ImportResultType.Updated;
                 }
                 _personService.SaveChanges();

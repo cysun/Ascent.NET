@@ -11,6 +11,7 @@
 </nav>
 
 <form method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="All" class="text-danger"></div>
     <div class="row g-3">
         <div class="col-md-2">
             <select name="year" class="form-select">
@@ -19,14 +20,13 @@
             </select>
         </div>
         <div class="col">
-            <input name="uploadedFile" class="form-control" type="file">
+            <input name="uploadedFile" aria-label="CSV file (UTF-8)" class="form-control" type="file" accept=".csv,text/csv" required>
         </div>
         <div class="col-12">
             <div class="form-text">
-                Download <em>Department Roster Report</em> as an Excel file from MFT under the Reports menu. The downloaded file
-                is actually an HTML file with a .xls suffix. Open it in MS Excel, edit it to remove the irrelevent rows at the
-                beginning <em>and at the end</em> so that the first row contains the column names STUDENT NAME, STUDENT ID,
-                AUTHORIZATION, and TOTAL SCORE. Save the file as an actual Excel file and upload it here.
+                Download the <em>Department Roster Report</em> from the MFT Reports menu. Remove the extra rows
+                at the beginning and end so the first row contains STUDENT NAME, STUDENT ID, AUTHORIZATION,
+                and TOTAL SCORE. Save the roster as a UTF-8 CSV file and upload it here.
             </div>
         </div>
     </div>
@@ -39,11 +39,10 @@
 @section Scripts{
     <script>
         $(function () {
-            $("#add").click(function () {
+            $("form").submit(function () {
                 $("#cancel").addClass("disabled");
-                $(this).prop("disabled", true);
-                $(this).html("Add <span class='spinner-border spinner-border-sm'></span>");
-                $("form").submit();
+                $("#add").prop("disabled", true);
+                $("#add").html("Add <span class='spinner-border spinner-border-sm'></span>");
             });
         });
     </script>
